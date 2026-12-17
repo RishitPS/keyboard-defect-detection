@@ -1,0 +1,33 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+
+# Jupyter & Testing
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Datasets (preserve samples, exclude large raw/processed data)
+data/raw/
+data/processed/
+data/keyboard-anomaly/
+
+# Models & Weights (preserve directory placeholder)
+*.pt
+*.onnx
+*.engine
+!models/.gitkeep
+
+# Outputs & Training Runs
+outputs/*
+!outputs/**/.gitkeep
+runs/
+
+# OS & Editor
+.DS_Store
+Thumbs.db

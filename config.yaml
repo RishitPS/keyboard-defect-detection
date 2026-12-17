@@ -1,0 +1,80 @@
+# Keyboard Defect Detection Configuration
+# All paths are relative to the project root for portability.
+
+project:
+  name: "Keyboard Visual Quality Inspection"
+  version: "0.1.0"
+  target_region: "India Manufacturing MSMEs"
+
+paths:
+  raw_dataset_dir: "data/raw/keyboard-anomaly"
+  processed_dataset_dir: "data/processed/keyboard-missing-key-v2"
+  v1_processed_dataset_dir: "data/processed/keyboard-missing-key"
+  samples_dir: "data/samples"
+  models_dir: "models"
+  best_weights: "models/best.pt"
+  outputs_dir: "outputs"
+  predictions_dir: "outputs/predictions"
+  reports_dir: "outputs/reports"
+  metrics_dir: "outputs/metrics"
+
+dataset:
+  seed: 42
+  split_ratios:
+    train: 0.70
+    valid: 0.15
+    test: 0.15
+  target_class_id: 0
+  target_class_name: "missing-key"
+  bbox_validation:
+    min_norm_area: 0.0005
+    max_norm_area: 0.50
+    min_dim: 0.005
+  near_duplicate_dhash_threshold: 4
+
+defects:
+  active:
+    - id: 0
+      name: "missing-key"
+      description: "Missing keycap exposing underlying switch or PCB/membrane."
+  planned:
+    - "damaged-keycap"
+    - "misplaced-keycap"
+    - "incorrect-character"
+    - "rotated-keycap"
+    - "scratch-crack"
+    - "surface-discoloration"
+    - "unknown-anomaly"
+
+training:
+  base_model: "yolov8n.pt"
+  epochs: 60
+  imgsz: 960
+  batch: 16
+  low_vram_batch: 8
+  low_vram_threshold_gb: 4.5
+  patience: 15
+  seed: 42
+  iou: 0.5
+  workers_windows: 0
+  workers_posix: 2
+
+evaluation:
+  conf_thresholds: [0.15, 0.25, 0.35, 0.50]
+  default_conf: 0.25
+  iou_threshold: 0.50
+
+inference:
+  default_conf: 0.25
+  review_conf_low: 0.15
+  iou_threshold: 0.45
+  tiling:
+    enabled: true
+    min_aspect_ratio: 1.8
+    overlap: 0.25
+    nms_iou: 0.45
+  quality:
+    min_resolution: 224
+    blur_laplacian_threshold: 40.0
+    min_brightness: 35.0
+    max_brightness: 235.0
