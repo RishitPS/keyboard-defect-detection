@@ -185,12 +185,19 @@ Controls: press `S` to save annotated frame + JSON report to `outputs/prediction
 | **V2** | Holdout Test (`test`) | 82 | 89 | 1.0000 | 0.9213 | 0.9591 | 0.9208 | 0.5204 |
 
 - **V2 Holdout test confusion counts (`conf=0.25..0.50`):** `TP=82`, `FP=0`, `FN=7` (`conf=0.15`: `TP=82`, `FP=1`, `FN=7`).
-- **Local CPU speed (`imgsz=960`, `82` test images):** Mean `140.68 ms/image` (`7.11 FPS`, P95 `174.39 ms`).
-- **Unseen OOD & Intact Negative Checks (`python -m src.predict` with wide-image tiling):**
+- **Local CPU speed (`imgsz=960`, `82` test images):** Mean `134.09 ms/image` (`7.46 FPS`, P95 `176.50 ms`).
+- **Unseen OOD & Intact Negative Checks (`python -m src.predict` with 2D multi-scale tiling):**
+  - `data/eval_ood/redragon_missing_two_keys.jpg` (`1024×575`, 9 tiled passes): **`FAIL`** — detected missing Up Arrow (`missing-key`, `28.56%` confidence, bbox `[747, 331, 789, 355]`, `0` borderline false positives). Note: the second missing keycap (Right Arrow) was not flagged above threshold in full-image tiling, showing why real handheld photos of the target keyboard remain valuable for future training.
   - `data/eval_ood/redragon_missing_up_arrow.jpg` (`1024×279`, 5 tiled passes): **`FAIL`** — detected missing Up Arrow (`missing-key`, `27.2%` confidence, bbox `[758, 189, 795, 217]`), plus 1 borderline `REVIEW?` box (`19.28%`) on a numpad glare scuff.
   - `data/external/real_negatives/redragon_intact.jpg` (`1600×474`, 4 tiled passes): **`PASS`** (`0` defects, `0` borderline detections).
+  - `data/external/real_keyboards_voc/aukey12_jpeg.rf.44b23890cb1e3914ca10f07cadc13993.jpg` (`1516×474`, unseen intact RGB mechanical): **`PASS`** (`0` defects).
+  - `data/external/real_keyboards_voc/empty62_jpg.rf.c53e5a5c56334bf6f11f4e315b3fc409.jpg` (`1204×802`, real desk background): **`PASS`** (`0` defects).
   - `ai_ok_01_black_rgb_full.jpg` & `ai_ok_06_white_office_membrane.jpg`: **`PASS`** (`0` defects).
-- **Automated tests (`pytest -v`):** `9/9` passing (including tiling/NMS and real `models/best.pt` inference).
+- **Automated tests (`pytest -v`):** `9/9` passing (including 2D tiling/NMS and real `models/best.pt` inference).
+
+### V3 Ablation (`models/best_v3.pt`, Archived)
+- **Experiment:** Trained `yolov8s` (`imgsz=960`, 60 epochs) on `data/processed/keyboard-missing-key-v3/` (`589` train / `114` valid / `82` test, adding 16 VOC keyboards from `sample.zip` and synthetic LED bloom).
+- **Result:** Scored `0.9950` Precision / `0.9913` Recall on V3 `val`, but dropped to `0.9878` Precision / `0.9101` Recall (`0.9474` F1) on the V1 holdout `test` split, dropped `redragon_missing_two_keys.jpg` to `16.18%` (`REVIEW`), and triggered a `52.39%` false positive on the blue LED underglow gap between `F5` and `6^` in `redragon_intact.jpg` due to synthetic LED-bloom Copy-Paste patches. Consequently, **V2 + 2D tiling remains the active production baseline (`models/best.pt`)**, while V3 is archived at `models/best_v3.pt`.
 
 ---
 

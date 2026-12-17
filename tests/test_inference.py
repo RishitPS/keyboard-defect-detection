@@ -79,10 +79,14 @@ def test_pipeline_pass_fail_review_statuses():
 
 def test_wide_tiling_and_nms():
     assert compute_wide_tiles(640, 640) == []
-    tiles = compute_wide_tiles(1024, 279, min_aspect_ratio=1.8, overlap=0.25)
-    assert len(tiles) >= 3
-    assert tiles[0][0] == 0
-    assert tiles[-1][2] == 1024
+    wide_tiles = compute_wide_tiles(1024, 279, min_aspect_ratio=1.8, overlap=0.25)
+    assert len(wide_tiles) >= 3
+    assert wide_tiles[0][0] == 0
+    assert wide_tiles[-1][2] == 1024
+
+    phone_16x9_tiles = compute_wide_tiles(1024, 575, min_aspect_ratio=1.8, overlap=0.25, min_tile_trigger_dim=750)
+    assert len(phone_16x9_tiles) == 8  # 2 center-band halves + 3x2 grid
+    assert all(0 <= x1 < x2 <= 1024 and 0 <= y1 < y2 <= 575 for (x1, y1, x2, y2) in phone_16x9_tiles)
 
     boxes = np.array([[100, 100, 140, 140], [102, 101, 141, 141], [300, 100, 340, 140]], dtype=float)
     scores = np.array([0.85, 0.72, 0.90], dtype=float)

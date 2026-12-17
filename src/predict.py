@@ -179,22 +179,51 @@ def compute_wide_tiles(
     height: int,
     min_aspect_ratio: float = 1.8,
     overlap: float = 0.25,
+    min_tile_trigger_dim: int = 750,
 ) -> list[tuple[int, int, int, int]]:
-    """Generate overlapping horizontal tiles for wide full-size keyboard photos."""
-    if width <= 0 or height <= 0 or (width / float(height)) < min_aspect_ratio:
+    """Generate overlapping tiles for wide keyboards and standard high-res 16:9/4:3 photos."""
+    if width <= 0 or height <= 0:
         return []
 
-    tile_w = min(width, max(height, int(round(height * 1.35))))
-    if tile_w >= width:
+    aspect = width / float(height)
+    clamped_overlap = min(max(overlap, 0.0), 0.75)
+
+    # Wide tightly-cropped full-size keyboards (e.g., 1024x279, 1600x474)
+    if aspect >= min_aspect_ratio:
+        tile_w = min(width, max(height, int(round(height * 1.35))))
+        if tile_w >= width:
+            return []
+        stride = max(1, int(round(tile_w * (1.0 - clamped_overlap))))
+        tiles: list[tuple[int, int, int, int]] = []
+        x1 = 0
+        while x1 + tile_w < width:
+            tiles.append((x1, 0, x1 + tile_w, height))
+            x1 += stride
+        tiles.append((max(0, width - tile_w), 0, width, height))
+        return tiles
+
+    # Standard 16:9 / 4:3 smartphone or webcam frames (leave small <=640 inputs untiled)
+    if max(width, height) < min_tile_trigger_dim:
         return []
 
-    stride = max(1, int(round(tile_w * (1.0 - min(max(overlap, 0.0), 0.75)))))
-    tiles: list[tuple[int, int, int, int]] = []
-    x1 = 0
-    while x1 + tile_w < width:
-        tiles.append((x1, 0, x1 + tile_w, height))
-        x1 += stride
-    tiles.append((max(0, width - tile_w), 0, width, height))
+    tiles = []
+    # Scale 1: 2 overlapping horizontal center-band halves (row context at ~2x zoom)
+    y1_band = int(round(0.14 * height))
+    y2_band = int(round(0.84 * height))
+    tw_half = int(round(width * 0.56))
+    if tw_half < width and y2_band > y1_band:
+        tiles.append((0, y1_band, tw_half, y2_band))
+        tiles.append((width - tw_half, y1_band, width, y2_band))
+
+    # Scale 2: 3x2 overlapping 2D grid (fine switch detail at ~2.5x zoom)
+    rows, cols = 2, 3
+    tw = min(width, int(round(width / (cols - (cols - 1) * clamped_overlap))))
+    th = min(height, int(round(height / (rows - (rows - 1) * clamped_overlap))))
+    xs = [int(round(i * (width - tw) / (cols - 1))) for i in range(cols)]
+    ys = [int(round(j * (height - th) / (rows - 1))) for j in range(rows)]
+    for ty1 in ys:
+        for tx1 in xs:
+            tiles.append((tx1, ty1, min(width, tx1 + tw), min(height, ty1 + th)))
     return tiles
 
 
@@ -260,6 +289,7 @@ class KeyboardDefectDetector(BaseInspectionModule):
         tiling_cfg = self.cfg["inference"].get("tiling", {})
         self.tiling_enabled = bool(tiling_cfg.get("enabled", True))
         self.min_aspect_ratio = float(tiling_cfg.get("min_aspect_ratio", 1.8))
+        self.min_tile_trigger_dim = int(tiling_cfg.get("min_tile_trigger_dim", 750))
         self.tile_overlap = float(tiling_cfg.get("overlap", 0.25))
         self.tile_nms_iou = float(tiling_cfg.get("nms_iou", 0.45))
         self.last_tile_count = 1
@@ -305,7 +335,9 @@ class KeyboardDefectDetector(BaseInspectionModule):
 
         all_boxes, all_confs, all_clss = self._predict_single(image_rgb, low_thr, 0, 0)
         tiles = (
-            compute_wide_tiles(w, h, self.min_aspect_ratio, self.tile_overlap)
+            compute_wide_tiles(
+                w, h, self.min_aspect_ratio, self.tile_overlap, self.min_tile_trigger_dim
+            )
             if self.tiling_enabled
             else []
         )

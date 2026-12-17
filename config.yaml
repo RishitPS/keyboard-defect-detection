@@ -71,6 +71,7 @@ inference:
   tiling:
     enabled: true
     min_aspect_ratio: 1.8
+    min_tile_trigger_dim: 750
     overlap: 0.25
     nms_iou: 0.45
   quality:
